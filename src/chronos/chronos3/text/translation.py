@@ -88,6 +88,19 @@ class ItemTranslation:
     cutoff: pd.Timestamp
     statements: tuple[Statement, ...] = ()
 
+    def __post_init__(self) -> None:
+        if len(self.statements) > 1:
+            # Sort statements to ensure order-independence and consistency with training.
+            # We sort by the start of the first episode, then type and sentence.
+            def get_sort_key(s: Statement):
+                # Non-localized statements (empty episodes) come first.
+                first_step = min((start for start, _ in s.episodes), default=float("-inf"))
+                return (first_step, s.type, s.sentence)
+
+            sorted_statements = tuple(sorted(self.statements, key=get_sort_key))
+            if sorted_statements != self.statements:
+                object.__setattr__(self, "statements", sorted_statements)
+
 
 @dataclass
 class ForecastTexts:
